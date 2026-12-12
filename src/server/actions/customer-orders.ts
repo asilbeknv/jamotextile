@@ -20,10 +20,8 @@ const SizeRow = z.object(
 const ItemSchema = z.object({
   productSlug: z.string().min(1),
   colorSlug: z.string().min(1),
-  placement: z.string().min(1),
-  methodSlug: z.string().min(1),
   qty: z.number().int().min(0).max(100_000),
-  sizes: z.object({ men: SizeRow, women: SizeRow }).nullable(),
+  sizes: SizeRow.nullable(),
 });
 
 const NewOrderSchema = z.object({
@@ -48,8 +46,7 @@ const NewOrderSchema = z.object({
 });
 
 /** Quantity is always recomputed from the size grid when one is sent. */
-const itemQty = (i: z.infer<typeof ItemSchema>) =>
-  i.sizes ? [...Object.values(i.sizes.men), ...Object.values(i.sizes.women)].reduce((a, b) => a + b, 0) : i.qty;
+const itemQty = (i: z.infer<typeof ItemSchema>) => (i.sizes ? Object.values(i.sizes).reduce((a, b) => a + b, 0) : i.qty);
 
 export type NewOrderState = { error?: string };
 
@@ -67,8 +64,6 @@ export async function createOrderAction(_: NewOrderState, form: FormData): Promi
         items: d.items.map((i) => ({
           productSlug: i.productSlug,
           colorSlug: i.colorSlug,
-          placement: i.placement,
-          methodSlug: i.methodSlug,
           qty: itemQty(i),
           sizes: i.sizes ?? undefined,
         })),

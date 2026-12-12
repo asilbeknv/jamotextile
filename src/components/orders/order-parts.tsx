@@ -1,5 +1,5 @@
 import type { OrderDetail } from "@/server/services/orders";
-import { PLACEMENT_LABEL, SIZES } from "@/domain/catalog";
+import { PLACEMENT_LABEL, sizeTable } from "@/domain/catalog";
 import { grossAmount, vatAmount } from "@/domain/pricing";
 import { formatDate, formatDateTime, formatSum } from "@/lib/format";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -15,44 +15,43 @@ export function OrderItems({ order, colors, methods }: { order: OrderDetail; col
       <ul className="flex flex-col gap-4">
         {order.items.map((it) => {
           const color = colors.get(it.colorSlug);
-          const sizes = it.sizes as { men?: Record<string, number>; women?: Record<string, number> } | null;
+          const table = sizeTable(it.sizes);
+          // Placement and method exist only on orders placed before the form stopped asking for them.
+          const details = [
+            it.placement && (PLACEMENT_LABEL[it.placement] ?? it.placement),
+            it.methodSlug && (methods.get(it.methodSlug) ?? it.methodSlug),
+            `${it.qty} шт`,
+            `${formatSum(it.unitPrice)}/шт${it.discountPct ? ` (скидка ${it.discountPct}%)` : ""}`,
+          ].filter(Boolean);
           return (
             <li key={it.id} className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
                 <span className="h-8 w-8 flex-none rounded-full border border-line" style={{ background: color?.hex }} aria-hidden />
                 <div className="min-w-0">
                   <b>{it.product.name}</b> · {color?.name ?? it.colorSlug}
-                  <div className="text-xs text-muted">
-                    {PLACEMENT_LABEL[it.placement] ?? it.placement} · {methods.get(it.methodSlug) ?? it.methodSlug} · {it.qty} шт ·{" "}
-                    {formatSum(it.unitPrice)}/шт{it.discountPct ? ` (скидка ${it.discountPct}%)` : ""}
-                  </div>
+                  <div className="text-xs text-muted">{details.join(" · ")}</div>
                 </div>
               </div>
-              {sizes?.men && (
+              {table && (
                 <div className="overflow-x-auto">
                   <table className="text-center text-xs">
                     <thead>
                       <tr className="text-muted">
-                        <th className="px-2 py-1" />
-                        {SIZES.map((s) => (
-                          <th key={s} className="px-2 py-1 font-semibold">
-                            {s}
+                        {table.rows.some((r) => r.label) && <th className="px-2 py-1" />}
+                        {table.columns.map((c) => (
+                          <th key={c} className="px-2 py-1 font-semibold">
+                            {c}
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="font-mono">
-                      {(
-                        [
-                          ["Муж.", sizes.men],
-                          ["Жен.", sizes.women],
-                        ] as const
-                      ).map(([label, row]) => (
-                        <tr key={label}>
-                          <td className="px-2 py-1 text-left font-sans text-muted">{label}</td>
-                          {SIZES.map((s) => (
-                            <td key={s} className="px-2 py-1">
-                              {row?.[s] ?? 0}
+                      {table.rows.map((row, i) => (
+                        <tr key={row.label ?? i}>
+                          {row.label && <td className="px-2 py-1 text-left font-sans text-muted">{row.label}</td>}
+                          {table.columns.map((c) => (
+                            <td key={c} className="px-2 py-1">
+                              {row.values[c] ?? 0}
                             </td>
                           ))}
                         </tr>

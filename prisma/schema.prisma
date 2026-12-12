@@ -222,19 +222,19 @@ model Order {
 }
 
 model OrderItem {
-  id          String           @id @default(cuid())
+  id          String            @id @default(cuid())
   orderId     String
-  order       Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId   String
-  product     Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product     Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
   colorSlug   String
-  placement   String
-  methodSlug  String
-  method      DecorationMethod @relation(fields: [methodSlug], references: [slug], onDelete: Restrict)
+  placement   String? // legacy: no longer asked on the order form
+  methodSlug  String? // legacy: no longer asked on the order form
+  method      DecorationMethod? @relation(fields: [methodSlug], references: [slug], onDelete: Restrict)
   logoUrl     String?
-  logoScale   Int              @default(100)
+  logoScale   Int               @default(100)
   qty         Int
-  sizes       Json? // { men: {S,M,L,XL,XXL}, women: {...} } or { link: true }
+  sizes       Json? // { M, L, XL, XXL, "3XL" } counts; older orders: { men: {...}, women: {...} }
   // Price snapshot at order time
   unitPrice   Int
   discountPct Int

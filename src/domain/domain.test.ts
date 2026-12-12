@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { grossAmount, nextTier, priceLine, priceOrder, tierDiscount, vatAmount } from "./pricing";
 import { canAdvance, nextStage, stageProgress } from "./order-stages";
 import { formatUzPhone, normalizeUzPhone } from "./phone";
+import { SIZES, sizeTable } from "./catalog";
 
 const tiers = [
   { minQty: 100, pct: 5 },
@@ -93,4 +94,16 @@ test("Uzbek phone normalisation", () => {
   assert.equal(normalizeUzPhone("90 123 45 67"), "+998901234567");
   assert.equal(normalizeUzPhone("12345"), null);
   assert.equal(formatUzPhone("+998901234567"), "+998 90 123-45-67");
+});
+
+test("sizes: M–3XL, one row; older men/women orders still display", () => {
+  assert.deepEqual([...SIZES], ["M", "L", "XL", "XXL", "3XL"]);
+  const flat = sizeTable({ M: 10, L: 20, XL: 0, XXL: 0, "3XL": 5 });
+  assert.deepEqual(flat?.columns, ["M", "L", "XL", "XXL", "3XL"]);
+  assert.equal(flat?.rows.length, 1);
+  assert.equal(flat?.rows[0].label, null);
+  const legacy = sizeTable({ men: { S: 1, M: 2 }, women: { M: 3 } });
+  assert.deepEqual(legacy?.columns, ["S", "M", "L", "XL", "XXL"]);
+  assert.deepEqual(legacy?.rows.map((r) => r.label), ["Муж.", "Жен."]);
+  assert.equal(sizeTable(null), null);
 });

@@ -194,11 +194,15 @@ DiscountTier, Color, OtpCode                 └─< OrderMessage (customer ↔ 
 * **Prices are snapshotted** on `OrderItem` (unit price, discount, setup,
   line total) and VAT on `Order`, so later catalog changes don't rewrite
   history.
-* **Multi-item orders:** an order has one or more `OrderItem`s (up to 20), each
-  with its own product, colour, placement, method and sizes. The volume
-  discount tier is chosen by the order's total quantity (`priceOrder` in
-  `domain/pricing.ts`); minimum quantities apply per item. The server
-  recomputes quantities and prices; the form's preview uses the same function.
+* **Multi-item orders:** an order has one or more `OrderItem`s (up to 20). The
+  customer picks, per item, a product (dropdown), a colour and quantities by
+  size (M, L, XL, XXL, 3XL; products without sizes take a single quantity),
+  with a minimum per item (50 by default, editable per product). Logo
+  placement and decoration method are agreed with the manager, so those
+  columns are empty on new items; older items keep them, and older men/women
+  size breakdowns still display (`sizeTable` in `domain/catalog.ts`). The
+  server recomputes quantities and prices; the stored amount covers the
+  garments until the manager prepares the quote.
 * **Catalog editing:** the OWNER edits each product's base price, minimum
   order quantity and material on `/admin/catalog` (`updateProductAction`,
   role checked inside the action). MANAGERs see the catalog read-only.

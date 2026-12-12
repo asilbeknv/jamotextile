@@ -72,8 +72,6 @@ export const MAX_ORDER_ITEMS = 20;
 export type NewOrderItemInput = {
   productSlug: string;
   colorSlug: string;
-  placement: string;
-  methodSlug: string;
   qty: number;
   sizes?: Prisma.InputJsonValue;
 };
@@ -89,36 +87,33 @@ export type NewOrderInput = {
 /**
  * Creates an order with one or more items. Every item is validated against
  * the catalog; prices are computed here (never taken from the client) with the
- * volume tier based on the order's total quantity.
+ * volume tier based on the order's total quantity. Logo placement and
+ * decoration method are agreed with the manager, so the stored amount covers
+ * the garments only until the manager prepares the quote.
  */
 export async function createOrder(customer: { id: string; name: string; companyId: string }, input: NewOrderInput) {
   if (input.items.length === 0) throw new DomainError("Добавьте хотя бы одно изделие");
   if (input.items.length > MAX_ORDER_ITEMS) throw new DomainError(`Не больше ${MAX_ORDER_ITEMS} позиций в одном заказе`);
 
-  const [company, products, methods, tiers] = await Promise.all([
+  const [company, products, tiers] = await Promise.all([
     db.company.findUniqueOrThrow({ where: { id: customer.companyId } }),
     db.product.findMany({ where: { slug: { in: input.items.map((i) => i.productSlug) }, isActive: true } }),
-    db.decorationMethod.findMany({ where: { slug: { in: input.items.map((i) => i.methodSlug) }, isActive: true } }),
     db.discountTier.findMany(),
   ]);
   const productBySlug = new Map(products.map((p) => [p.slug, p]));
-  const methodBySlug = new Map(methods.map((m) => [m.slug, m]));
 
   const lines = input.items.map((item, i) => {
     const n = input.items.length > 1 ? ` (позиция ${i + 1})` : "";
     const product = productBySlug.get(item.productSlug);
-    const method = methodBySlug.get(item.methodSlug);
     if (!product) throw new DomainError(`Изделие недоступно${n}`);
-    if (!method) throw new DomainError(`Способ нанесения недоступен${n}`);
     if (!product.colors.includes(item.colorSlug)) throw new DomainError(`${product.name}: цвет недоступен`);
-    if (!product.placements.includes(item.placement)) throw new DomainError(`${product.name}: место нанесения недоступно`);
     const qty = input.isSample ? 1 : item.qty;
     if (!input.isSample && qty < product.minQty) throw new DomainError(`${product.name}: минимальный тираж ${product.minQty} шт`);
-    return { item, product, method, qty };
+    return { item, product, qty };
   });
 
   const priced = priceOrder(
-    lines.map((l) => ({ basePrice: l.product.basePrice, qty: l.qty, feePerUnit: l.method.feePerUnit, setupFee: l.method.setupFee })),
+    lines.map((l) => ({ basePrice: l.product.basePrice, qty: l.qty, feePerUnit: 0, setupFee: 0 })),
     tiers,
     company.discountPct,
   );
@@ -142,8 +137,6 @@ export async function createOrder(customer: { id: string; name: string; companyI
             create: lines.map((l, i) => ({
               productId: l.product.id,
               colorSlug: l.item.colorSlug,
-              placement: l.item.placement,
-              methodSlug: l.method.slug,
               qty: l.qty,
               sizes: l.product.sized && !input.isSample ? l.item.sizes : undefined,
               ...priced.lines[i],

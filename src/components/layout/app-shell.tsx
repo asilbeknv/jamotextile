@@ -73,7 +73,7 @@ export function AppShell({
       )}
 
       <div className="min-w-0">
-        <header className="stitch sticky top-0 z-30 flex items-center justify-between gap-3 bg-bg/95 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-bg/95 px-4 py-3 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3">
             <button
               className="rounded-lg border border-line bg-surface p-2 lg:hidden"

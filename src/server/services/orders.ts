@@ -3,6 +3,7 @@ import type { ActorType, OrderStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { canAdvance, nextStage, STAGE_LABEL } from "@/domain/order-stages";
 import { priceOrder, VAT_PCT } from "@/domain/pricing";
+import { ownUploadIds } from "./uploads";
 
 export class DomainError extends Error {}
 
@@ -74,6 +75,8 @@ export type NewOrderItemInput = {
   colorSlug: string;
   qty: number;
   sizes?: Prisma.InputJsonValue;
+  frontImageId?: string | null;
+  backImageId?: string | null;
 };
 
 export type NewOrderInput = {
@@ -95,11 +98,15 @@ export async function createOrder(customer: { id: string; name: string; companyI
   if (input.items.length === 0) throw new DomainError("Добавьте хотя бы одно изделие");
   if (input.items.length > MAX_ORDER_ITEMS) throw new DomainError(`Не больше ${MAX_ORDER_ITEMS} позиций в одном заказе`);
 
-  const [company, products, tiers] = await Promise.all([
+  const imageIds = input.items.flatMap((i) => [i.frontImageId, i.backImageId]).filter((x): x is string => !!x);
+  const [company, products, tiers, ownImages] = await Promise.all([
     db.company.findUniqueOrThrow({ where: { id: customer.companyId } }),
     db.product.findMany({ where: { slug: { in: input.items.map((i) => i.productSlug) }, isActive: true } }),
     db.discountTier.findMany(),
+    ownUploadIds(customer.id, imageIds),
   ]);
+  // Only images this customer uploaded can be attached.
+  const ownImage = (id?: string | null) => (id && ownImages.has(id) ? id : null);
   const productBySlug = new Map(products.map((p) => [p.slug, p]));
 
   const lines = input.items.map((item, i) => {
@@ -137,6 +144,8 @@ export async function createOrder(customer: { id: string; name: string; companyI
             create: lines.map((l, i) => ({
               productId: l.product.id,
               colorSlug: l.item.colorSlug,
+              frontImageId: ownImage(l.item.frontImageId),
+              backImageId: ownImage(l.item.backImageId),
               qty: l.qty,
               sizes: l.product.sized && !input.isSample ? l.item.sizes : undefined,
               ...priced.lines[i],

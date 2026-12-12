@@ -57,7 +57,8 @@ model CustomerUser {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  orders Order[] @relation("OrderCreatedBy")
+  orders  Order[]  @relation("OrderCreatedBy")
+  uploads Upload[]
 
   @@index([companyId])
 }
@@ -222,24 +223,29 @@ model Order {
 }
 
 model OrderItem {
-  id          String            @id @default(cuid())
-  orderId     String
-  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
-  colorSlug   String
-  placement   String? // legacy: no longer asked on the order form
-  methodSlug  String? // legacy: no longer asked on the order form
-  method      DecorationMethod? @relation(fields: [methodSlug], references: [slug], onDelete: Restrict)
-  logoUrl     String?
-  logoScale   Int               @default(100)
-  qty         Int
-  sizes       Json? // { M, L, XL, XXL, "3XL" } counts; older orders: { men: {...}, women: {...} }
+  id           String            @id @default(cuid())
+  orderId      String
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  colorSlug    String
+  placement    String? // legacy: no longer asked on the order form
+  methodSlug   String? // legacy: no longer asked on the order form
+  method       DecorationMethod? @relation(fields: [methodSlug], references: [slug], onDelete: Restrict)
+  logoUrl      String?
+  logoScale    Int               @default(100)
+  qty          Int
+  sizes        Json? // { M, L, XL, XXL, "3XL" } counts; older orders: { men: {...}, women: {...} }
+  // Optional reference images from the customer (front and back of the garment)
+  frontImageId String?
+  frontImage   Upload?           @relation("FrontImage", fields: [frontImageId], references: [id], onDelete: SetNull)
+  backImageId  String?
+  backImage    Upload?           @relation("BackImage", fields: [backImageId], references: [id], onDelete: SetNull)
   // Price snapshot at order time
-  unitPrice   Int
-  discountPct Int
-  setupFee    Int
-  lineTotal   Int
+  unitPrice    Int
+  discountPct  Int
+  setupFee     Int
+  lineTotal    Int
 
   @@index([orderId])
 }
@@ -276,4 +282,22 @@ model OrderMessage {
   createdAt  DateTime  @default(now())
 
   @@index([orderId, createdAt])
+}
+
+// Files uploaded by customers (reference images). Stored on disk in
+// UPLOAD_DIR under `fileName`, never in a public folder: served by
+// /files/[id] only to the uploader's company and to JAMO admins.
+model Upload {
+  id             String       @id @default(cuid())
+  customerUserId String
+  customerUser   CustomerUser @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
+  fileName       String       @unique
+  mime           String // image/jpeg | image/png | image/webp (checked from file content)
+  size           Int
+  createdAt      DateTime     @default(now())
+
+  frontOf OrderItem[] @relation("FrontImage")
+  backOf  OrderItem[] @relation("BackImage")
+
+  @@index([customerUserId])
 }

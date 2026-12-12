@@ -65,10 +65,6 @@
   .label {
     @apply flex flex-col gap-1 text-xs font-medium text-muted;
   }
-  /* Signature "stitch line" divider */
-  .stitch {
-    @apply border-b-2 border-dashed border-thread;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

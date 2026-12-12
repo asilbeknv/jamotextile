@@ -60,6 +60,29 @@ export function OrderItems({ order, colors, methods }: { order: OrderDetail; col
                   </table>
                 </div>
               )}
+              {(it.frontImageId || it.backImageId) && (
+                <div className="flex flex-wrap gap-3">
+                  {(
+                    [
+                      ["Перед", it.frontImageId],
+                      ["Спина", it.backImageId],
+                    ] as const
+                  ).map(
+                    ([label, id]) =>
+                      id && (
+                        <a key={label} href={`/files/${id}`} target="_blank" rel="noopener" className="group flex flex-col gap-1 text-xs text-muted">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- private, access-checked file */}
+                          <img
+                            src={`/files/${id}`}
+                            alt={`${it.product.name}: ${label.toLowerCase()}`}
+                            className="h-24 w-24 rounded-lg border border-line object-cover group-hover:border-accent"
+                          />
+                          {label}
+                        </a>
+                      ),
+                  )}
+                </div>
+              )}
             </li>
           );
         })}

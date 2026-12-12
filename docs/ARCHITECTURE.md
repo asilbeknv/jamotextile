@@ -203,6 +203,15 @@ DiscountTier, Color, OtpCode                 └─< OrderMessage (customer ↔ 
   size breakdowns still display (`sizeTable` in `domain/catalog.ts`). The
   server recomputes quantities and prices; the stored amount covers the
   garments until the manager prepares the quote.
+* **Reference images:** per item the customer may upload a front and a back
+  photo (JPEG, PNG or WEBP, up to 5 MB). Each file is sent to
+  `POST /api/uploads` as soon as it is picked; the type is detected from the
+  file's first bytes (`domain/upload-rules.ts`), not its name. Files are
+  written to `UPLOAD_DIR` (default `storage/uploads`, not public) and
+  recorded in `Upload`; the order form sends only ids, and an id is attached
+  only if the same customer uploaded it. `GET /files/[id]` serves a file to
+  JAMO admins and to the uploader's company only (others get 404).
+  Back up `UPLOAD_DIR` together with the database.
 * **Catalog editing:** the OWNER edits each product's base price, minimum
   order quantity and material on `/admin/catalog` (`updateProductAction`,
   role checked inside the action). MANAGERs see the catalog read-only.

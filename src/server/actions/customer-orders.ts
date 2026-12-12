@@ -22,6 +22,8 @@ const ItemSchema = z.object({
   colorSlug: z.string().min(1),
   qty: z.number().int().min(0).max(100_000),
   sizes: SizeRow.nullable(),
+  frontImageId: z.string().max(40).nullable().optional(),
+  backImageId: z.string().max(40).nullable().optional(),
 });
 
 const NewOrderSchema = z.object({
@@ -66,6 +68,8 @@ export async function createOrderAction(_: NewOrderState, form: FormData): Promi
           colorSlug: i.colorSlug,
           qty: itemQty(i),
           sizes: i.sizes ?? undefined,
+          frontImageId: i.frontImageId,
+          backImageId: i.backImageId,
         })),
         isSample: d.isSample === "on",
         dueDate: d.dueDate,

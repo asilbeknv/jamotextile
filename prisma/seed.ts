@@ -26,10 +26,10 @@ const COLORS = [
 ] as const;
 
 const PRODUCTS = [
-  { slug: "tee", name: "Футболка", shape: "tee", basePrice: 48000, minQty: 50, leadDays: 7, fabric: "Хлопок 180 г/м²", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["white", "black", "navy", "gray", "red", "green", "yellow", "purple", "brown"] },
-  { slug: "cap", name: "Кепка", shape: "cap", basePrice: 36000, minQty: 50, leadDays: 10, fabric: "Хлопковый твил", sized: false, placements: ["front", "side"], colors: ["navy", "black", "white", "red", "khaki", "yellow", "purple", "brown"] },
-  { slug: "hoodie", name: "Худи", shape: "hoodie", basePrice: 210000, minQty: 50, leadDays: 12, fabric: "Футер 3-нитка с начёсом", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["navy", "black", "gray", "green", "red", "yellow", "purple", "brown"] },
-  { slug: "sweat", name: "Свитшот", shape: "sweat", basePrice: 165000, minQty: 50, leadDays: 12, fabric: "Футер 2-нитка", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["navy", "black", "gray", "green", "white", "yellow", "purple", "brown"] },
+  { slug: "tee", name: "Футболка", shape: "tee", basePrice: 48000, minQty: 50, leadDays: 7, fabric: "Хлопок 180 г/м²", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["white", "black", "navy", "gray", "red", "green", "yellow", "purple", "brown", "orange"] },
+  { slug: "cap", name: "Кепка", shape: "cap", basePrice: 36000, minQty: 50, leadDays: 10, fabric: "Хлопковый твил", sized: false, placements: ["front", "side"], colors: ["navy", "black", "white", "red", "khaki", "yellow", "purple", "brown", "orange"] },
+  { slug: "hoodie", name: "Худи", shape: "hoodie", basePrice: 210000, minQty: 50, leadDays: 12, fabric: "Футер 3-нитка с начёсом", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["navy", "black", "gray", "green", "red", "yellow", "purple", "brown", "orange"] },
+  { slug: "sweat", name: "Свитшот", shape: "sweat", basePrice: 165000, minQty: 50, leadDays: 12, fabric: "Футер 2-нитка", sized: true, placements: ["left", "center", "back", "sleeve"], colors: ["navy", "black", "gray", "green", "white", "yellow", "purple", "brown", "orange"] },
   { slug: "vest", name: "Жилет", shape: "vest", basePrice: 140000, minQty: 50, leadDays: 12, fabric: "Софтшелл", sized: true, placements: ["left", "center", "back"], colors: ["navy", "black", "orange", "khaki", "yellow", "purple", "brown"] },
   { slug: "work", name: "Спецодежда (куртка)", shape: "work", basePrice: 320000, minQty: 50, leadDays: 18, fabric: "Смесовая ткань, СО-полосы", sized: true, placements: ["left", "back", "sleeve"], colors: ["orange", "navy", "khaki", "gray", "yellow", "purple", "brown"] },
 ];

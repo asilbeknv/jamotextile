@@ -1,66 +1,68 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { customerLogin, registerCompany, type LoginState, type RegisterState } from "@/server/actions/customer-auth";
-import { INDUSTRY_LABEL } from "@/domain/catalog";
+import { registerCompany, type RegisterState } from "@/server/actions/customer-auth";
 import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { OtpStep } from "@/components/auth/otp-step";
 
 export function RegisterForm() {
-  const [reg, register] = useActionState(registerCompany, { step: "phone" } as RegisterState);
-  const [verified, verify] = useActionState(customerLogin, { step: "code" } as LoginState);
-  const [back, setBack] = useState(false);
+  const [state, action] = useActionState(registerCompany, { step: "phone" } as RegisterState);
+  const [editing, setEditing] = useState(false);
 
-  if (reg.step === "code" && !back) {
+  if (state.step === "code" && !editing) {
     return (
       <OtpStep
-        action={verify}
-        phone={reg.phone!}
-        devCode={reg.devCode}
-        info={reg.info}
-        error={verified.error}
-        onBack={() => setBack(true)}
+        action={action}
+        phone={state.phone!}
+        extra={state.fields}
+        devCode={state.devCode}
+        info={state.info}
+        error={state.error}
+        onBack={() => setEditing(true)}
       />
     );
   }
 
-  const f = reg.fields ?? {};
+  const f = state.fields ?? {};
   return (
-    <form action={register} className="flex flex-col gap-4">
-      <FormMessage error={reg.error} info={back ? "Компания уже создана. Войдите по номеру телефона на странице входа." : undefined} />
+    <form
+      action={(form) => {
+        setEditing(false);
+        action(form);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <FormMessage error={state.step === "phone" ? state.error : undefined} />
       <label className="label">
-        Название компании
-        <input name="company" required placeholder="ООО «Название»" defaultValue={f.company} className="field" />
+        <span>
+          Название компании <span className="font-normal text-muted/80">(необязательно)</span>
+        </span>
+        <input name="company" maxLength={120} placeholder="ООО «Название»" defaultValue={f.company} className="field" />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="label">
-          ИНН
-          <input name="inn" inputMode="numeric" placeholder="9 цифр" defaultValue={f.inn} className="field" />
-        </label>
-        <label className="label">
-          Отрасль
-          <select name="industry" defaultValue={f.industry ?? "HOSPITALITY"} className="field">
-            {Object.entries(INDUSTRY_LABEL).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       <label className="label">
         Ваше имя
-        <input name="name" required autoComplete="name" defaultValue={f.name} className="field" />
+        <input name="name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={f.name} className="field" />
       </label>
       <label className="label">
-        Телефон
-        <input name="phone" type="tel" required autoComplete="tel" defaultValue={f.phone ?? "+998 "} className="field" />
+        Телефон (привязанный к Telegram)
+        <input
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          required
+          autoComplete="tel"
+          placeholder="+998 90 123-45-67"
+          defaultValue={f.phone ?? "+998 "}
+          className="field"
+        />
       </label>
-      <SubmitButton variant="primary" pendingLabel="Создаём…">
-        Зарегистрировать компанию
+      <SubmitButton variant="primary" pendingLabel="Отправляем код…">
+        Получить код в Telegram
       </SubmitButton>
-      <p className="text-xs text-muted">Менеджер JAMO подтвердит компанию. До этого можно готовить макеты, заказы уйдут в работу после подтверждения.</p>
+      <p className="text-xs text-muted">
+        Менеджер JAMO подтвердит компанию. До этого можно оформлять заявки — в работу они уйдут после подтверждения.
+      </p>
     </form>
   );
 }

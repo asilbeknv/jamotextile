@@ -37,7 +37,7 @@ renderer, AI variants, campaigns).
                     ┌──────────────────────────── Browser ───────────────────────────┐
                     │                                                                │
    Customer         │  /login, /register  ──►  /portal/**                            │
-   (client company) │  phone + 6-digit SMS code                                      │
+   (client company) │  phone + 6-digit code sent to Telegram                         │
                     │  cookie: jamo_portal   (30 days, AUTH_CUSTOMER_SECRET)          │
                     │                                                                │
    JAMO staff       │  /admin/login       ──►  /admin/**                             │
@@ -51,7 +51,7 @@ renderer, AI variants, campaigns).
 | URL space | `/portal/**` | `/admin/**` |
 | Login page | `/login` (+ `/register`) | `/admin/login` (not linked publicly, `noindex`) |
 | Identity table | `CustomerUser` (belongs to a `Company`) | `AdminUser` |
-| Credential | Phone (E.164) + one-time SMS code | Email + password |
+| Credential | Phone (E.164) + one-time code via Telegram | Email + password |
 | Roles | `HEAD`, `BUYER`, `ACCOUNTANT`, `HR` | `OWNER`, `MANAGER` |
 | Session cookie | `jamo_portal`, 30 days | `jamo_admin`, 12 hours |
 | Token audience | `jamo:portal` | `jamo:admin` |
@@ -73,19 +73,32 @@ open `/admin`, and vice versa.
    immediately, without waiting for the token to expire. Failed guards go to
    `/auth/signout/[realm]`, which clears the stale cookie.
 
-### Customer login (OTP)
+### Customer login and registration (OTP via Telegram)
 
 1. Customer enters phone → `normalizeUzPhone` → if an active user exists, a
    6-digit code is generated with `crypto.randomInt`, stored as an HMAC hash
-   (5 min TTL, max 5 attempts) and sent through `SmsProvider`.
+   (5 min TTL, max 5 attempts) and delivered by `deliverCode`
+   (`src/server/otp-delivery`).
 2. The response is identical whether or not the number exists (no account
    probing).
 3. Code verified with a constant-time comparison → session cookie issued.
 4. Rate limits: 5 code requests and 10 verify attempts per phone per 15 min.
 
-`SMS_PROVIDER=console` prints codes to the server log; in development the
-code is also shown on the login screen. Eskiz.uz / Play Mobile plug in behind
-the same `SmsProvider` interface.
+**Delivery** is chosen by `OTP_CHANNEL`:
+
+* `console` (default) — printed to the server log; in development the code is
+  also pre-filled on screen.
+* `telegram` — [Telegram Gateway](https://core.telegram.org/gateway/api):
+  `POST https://gatewayapi.telegram.org/sendVerificationMessage` with
+  `Authorization: Bearer $TELEGRAM_GATEWAY_TOKEN` and our code, so the code is
+  still generated and checked by us. Each message is billed by Telegram. A
+  number that cannot receive it gets a clear "connect this number to
+  Telegram" message; outages and a missing token give a generic retry message.
+
+**Registration** asks only for name, phone and an optional company name
+(defaulting to the person's name). The company and its first user (role
+`HEAD`, company `PENDING`) are created only after the code is confirmed, so an
+unconfirmed number leaves nothing in the database.
 
 ### Admin login
 
@@ -118,7 +131,7 @@ src/
     phone.ts, catalog.ts
   server/                server-only code
     auth/                realms (JWT), session cookies, guards, OTP, rate limit
-    sms/                 SmsProvider interface (+ console provider)
+    otp-delivery/        login-code delivery: console (dev) or Telegram Gateway
     services/            all database access, one module per area
       orders.ts          reads (scoped) and state-changing operations
       clients.ts, catalog.ts, lookups.ts
@@ -265,6 +278,6 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 | --- | --- |
 | **1 — Foundation (done)** | Two realms, guarded dashboards, order lifecycle, multi-item order form, admin pipeline, client approval, owner-editable catalog (price, minimum, material) |
 | 2 — Product depth | Port the SVG garment mockup and logo upload (S3-compatible storage); size collection by link; editing colours, placements, decoration methods and discount tiers; staff management (OWNER only); company profile editing and employee invites |
-| 3 — Integrations | Eskiz SMS · Telegram bot (notifications, login codes) · Payme / Click payments (webhooks → `setPaid`) · Didox / Faktura.uz e-documents · PDF quote/invoice generation |
+| 3 — Integrations | Telegram bot (order notifications) · SMS fallback for numbers without Telegram · Payme / Click payments (webhooks → `setPaid`) · Didox / Faktura.uz e-documents · PDF quote/invoice generation |
 | 4 — Growth | Campaigns and seasonal triggers, AI mockup variants, Uzbek/Russian/English i18n, analytics page, factory realm (`/factory`) for workshop staff |
 | Ops | Redis rate limiting for multi-instance, error tracking (Sentry), backups, CI (lint, typecheck, test, build) |

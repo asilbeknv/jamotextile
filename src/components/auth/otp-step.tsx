@@ -2,7 +2,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatUzPhone } from "@/domain/phone";
 
-/** Second step shared by login and registration: enter the 6-digit SMS code. */
+/** Second step shared by login and registration: enter the 6-digit code sent to Telegram. */
 export function OtpStep({
   action,
   phone,
@@ -10,6 +10,7 @@ export function OtpStep({
   error,
   info,
   devCode,
+  extra,
   onBack,
 }: {
   action: (form: FormData) => void;
@@ -18,6 +19,8 @@ export function OtpStep({
   error?: string;
   info?: string;
   devCode?: string;
+  /** Extra hidden fields to send back with the code (registration form data). */
+  extra?: Record<string, string>;
   onBack: () => void;
 }) {
   return (
@@ -25,6 +28,11 @@ export function OtpStep({
       <input type="hidden" name="intent" value="verify" />
       <input type="hidden" name="phone" value={phone} />
       {next && <input type="hidden" name="next" value={next} />}
+      {Object.entries(extra ?? {})
+        .filter(([k]) => k !== "phone")
+        .map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
       <FormMessage error={error} info={!error ? info : undefined} />
       <p className="text-muted">
         Номер: <span className="font-mono text-ink">{formatUzPhone(phone)}</span>{" "}
@@ -33,7 +41,7 @@ export function OtpStep({
         </button>
       </p>
       <label className="label">
-        Код из SMS
+        Код из Telegram
         <input
           name="code"
           inputMode="numeric"
@@ -48,7 +56,7 @@ export function OtpStep({
       </label>
       {devCode && (
         <p className="rounded-lg border border-dashed border-thread px-3 py-2 text-xs text-muted">
-          Режим разработки: SMS не отправляются, код <b className="font-mono text-ink">{devCode}</b> подставлен автоматически.
+          Режим разработки: Telegram не используется, код <b className="font-mono text-ink">{devCode}</b> подставлен автоматически.
         </p>
       )}
       <SubmitButton variant="primary" pendingLabel="Проверяем…">

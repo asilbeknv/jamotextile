@@ -3,7 +3,7 @@
 JAMO Textile loyihasi uchun — B2B platform for ordering branded corporate
 clothing (uniforms, hoodies, caps, workwear with the client's logo).
 
-* **Customer portal** (`/portal`): companies sign in with phone + SMS code, place
+* **Customer portal** (`/portal`): companies sign in with a phone number and a code sent to Telegram, place
   orders with live pricing, accept quotes, chat with their manager and follow
   production stage by stage.
 * **Admin back office** (`/admin`): JAMO staff sign in separately with email +

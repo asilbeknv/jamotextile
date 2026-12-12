@@ -11,7 +11,7 @@ export default async function CustomerLoginPage({ searchParams }: { searchParams
     <AuthFrame
       variant="customer"
       title="Вход в кабинет компании"
-      subtitle="Мы пришлём одноразовый код по SMS на номер, указанный при регистрации."
+      subtitle="Мы пришлём одноразовый код в Telegram на номер, указанный при регистрации."
       footer={
         <>
           Компании ещё нет в JAMO?{" "}

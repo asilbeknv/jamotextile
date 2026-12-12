@@ -2,28 +2,28 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { Industry } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normalizeUzPhone } from "@/domain/phone";
-import { issueOtp, verifyOtp } from "@/server/auth/otp";
+import { issueOtp, OTP_TTL_SEC, verifyOtp } from "@/server/auth/otp";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { endSession, startSession } from "@/server/auth/session";
-import { isDevSms, smsProvider } from "@/server/sms";
+import { DELIVERY_ERROR, deliverCode, showsCodeOnScreen } from "@/server/otp-delivery";
 
 export type LoginState = {
   step: "phone" | "code";
   phone?: string;
   error?: string;
   info?: string;
-  devCode?: string; // shown only when SMS is printed to the console (local development)
+  devCode?: string; // shown only when codes go to the local console (development)
 };
 
 async function sendCode(phone: string): Promise<Pick<LoginState, "error" | "devCode">> {
   const rl = rateLimit(`otp:${phone}`, 5, 15 * 60 * 1000);
   if (!rl.ok) return { error: `Слишком много запросов. Повторите через ${Math.ceil(rl.retryAfterSec / 60)} мин.` };
   const code = await issueOtp(phone);
-  await smsProvider().send(phone, `JAMO: код для входа ${code}. Никому его не сообщайте.`);
-  return isDevSms() ? { devCode: code } : {};
+  const sent = await deliverCode(phone, code, OTP_TTL_SEC);
+  if (!sent.ok) return { error: DELIVERY_ERROR[sent.reason] };
+  return showsCodeOnScreen() ? { devCode: code } : {};
 }
 
 async function requestLoginCode(_: LoginState, form: FormData): Promise<LoginState> {
@@ -38,7 +38,7 @@ async function requestLoginCode(_: LoginState, form: FormData): Promise<LoginSta
     step: "code",
     phone,
     devCode: sent.devCode,
-    info: "Если номер зарегистрирован, мы отправили код по SMS.",
+    info: "Если номер зарегистрирован, мы отправили код в Telegram.",
   };
 }
 
@@ -78,52 +78,65 @@ export async function customerLogin(state: LoginState, form: FormData): Promise<
 }
 
 // ───────────── Registration ─────────────
+//
+// Two steps on one action: "send" validates the form and sends a code;
+// "verify" re-validates the same fields (sent back as hidden inputs), checks
+// the code and only then creates the company and its first user. Nothing is
+// written to the database for a phone number that was never confirmed.
 
 const RegisterSchema = z.object({
-  company: z.string().trim().min(2, "Введите название компании").max(120),
-  inn: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/\s/g, ""))
-    .refine((v) => v === "" || /^\d{9}$/.test(v), "ИНН — 9 цифр")
-    .transform((v) => v || null),
-  name: z.string().trim().min(2, "Введите имя контактного лица").max(80),
+  company: z.string().trim().max(120, "Название — до 120 символов"),
+  name: z.string().trim().min(2, "Введите ваше имя").max(80, "Имя — до 80 символов"),
   phone: z.string().transform((v, ctx) => {
     const p = normalizeUzPhone(v);
     if (!p) ctx.addIssue({ code: "custom", message: "Введите номер в формате +998 90 123-45-67" });
     return p ?? "";
   }),
-  industry: z.enum(["HOSPITALITY", "RETAIL", "INDUSTRY", "SERVICE", "OTHER"]),
 });
+
+const REGISTER_FIELDS = ["company", "name", "phone"] as const;
 
 export type RegisterState = LoginState & { fields?: Record<string, string> };
 
-export async function registerCompany(_: RegisterState, form: FormData): Promise<RegisterState> {
-  const raw = Object.fromEntries(["company", "inn", "name", "phone", "industry"].map((k) => [k, String(form.get(k) ?? "")]));
+export async function registerCompany(state: RegisterState, form: FormData): Promise<RegisterState> {
+  const raw = Object.fromEntries(REGISTER_FIELDS.map((k) => [k, String(form.get(k) ?? "")]));
   const parsed = RegisterSchema.safeParse(raw);
   if (!parsed.success) return { step: "phone", fields: raw, error: parsed.error.issues[0]?.message };
   const d = parsed.data;
+  const fields = { company: d.company, name: d.name, phone: d.phone };
 
-  const [phoneTaken, innTaken] = await Promise.all([
-    db.customerUser.findUnique({ where: { phone: d.phone }, select: { id: true } }),
-    d.inn ? db.company.findUnique({ where: { inn: d.inn }, select: { id: true } }) : null,
-  ]);
-  if (phoneTaken) return { step: "phone", fields: raw, error: "Номер уже зарегистрирован. Войдите по SMS-коду." };
-  if (innTaken) return { step: "phone", fields: raw, error: "Компания с таким ИНН уже есть. Попросите коллегу пригласить вас." };
+  const taken = await db.customerUser.findUnique({ where: { phone: d.phone }, select: { id: true } });
+  if (taken) return { step: "phone", fields: raw, error: "Этот номер уже зарегистрирован. Войдите по коду из Telegram." };
 
-  await db.company.create({
-    data: {
-      name: d.company,
-      inn: d.inn,
-      industry: d.industry as Industry,
-      users: { create: { name: d.name, phone: d.phone, role: "HEAD" } },
-    },
+  if (form.get("intent") !== "verify") {
+    const sent = await sendCode(d.phone);
+    if (sent.error) return { step: "phone", fields: raw, error: sent.error };
+    return { step: "code", phone: d.phone, fields, devCode: sent.devCode, info: "Мы отправили код в Telegram. Введите его, чтобы завершить регистрацию." };
+  }
+
+  const code = String(form.get("code") ?? "").replace(/\D/g, "");
+  if (code.length !== 6) return { ...state, step: "code", phone: d.phone, fields, error: "Код состоит из 6 цифр" };
+  const rl = rateLimit(`otp-verify:${d.phone}`, 10, 15 * 60 * 1000);
+  if (!rl.ok) return { ...state, step: "code", phone: d.phone, fields, error: "Слишком много попыток. Запросите новый код позже." };
+
+  const result = await verifyOtp(d.phone, code);
+  if (result !== "ok") {
+    const error = {
+      invalid: "Неверный код",
+      expired: "Код истёк. Запросите новый.",
+      too_many_attempts: "Слишком много попыток. Запросите новый код.",
+    }[result];
+    return { ...state, step: "code", phone: d.phone, fields, error };
+  }
+
+  // Company name is optional: an individual or small team is listed under the contact's name.
+  const company = await db.company.create({
+    data: { name: d.company || d.name, users: { create: { name: d.name, phone: d.phone, role: "HEAD" } } },
+    include: { users: true },
   });
-
-  // Registration is confirmed with the same SMS code as login.
-  const sent = await sendCode(d.phone);
-  if (sent.error) return { step: "phone", fields: raw, error: sent.error };
-  return { step: "code", phone: d.phone, devCode: sent.devCode, info: "Компания создана. Подтвердите номер кодом из SMS." };
+  const user = company.users[0];
+  await startSession("customer", { sub: user.id, name: user.name, companyId: company.id, role: user.role });
+  redirect("/portal");
 }
 
 export async function customerLogout() {

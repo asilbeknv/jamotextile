@@ -2,7 +2,8 @@ import "server-only";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 
-const CODE_TTL_MS = 5 * 60 * 1000;
+export const OTP_TTL_SEC = 5 * 60;
+const CODE_TTL_MS = OTP_TTL_SEC * 1000;
 const MAX_ATTEMPTS = 5;
 
 function hashCode(phone: string, code: string): string {

@@ -45,7 +45,7 @@ export function RegisterForm() {
         <input name="name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={f.name} className="field" />
       </label>
       <label className="label">
-        Телефон (привязанный к Telegram)
+        Телефон
         <input
           name="phone"
           type="tel"
@@ -58,7 +58,7 @@ export function RegisterForm() {
         />
       </label>
       <SubmitButton variant="primary" pendingLabel="Отправляем код…">
-        Получить код в Telegram
+        Получить код
       </SubmitButton>
       <p className="text-xs text-muted">
         Менеджер JAMO подтвердит компанию. До этого можно оформлять заявки — в работу они уйдут после подтверждения.

@@ -10,7 +10,7 @@ export default function RegisterPage() {
     <AuthFrame
       variant="customer"
       title="Новая компания"
-      subtitle="Три поля — и кабинет готов. Код подтверждения придёт в Telegram."
+      subtitle="Три поля — и кабинет готов. Номер подтвердим одноразовым кодом."
       footer={
         <>
           Уже есть кабинет?{" "}

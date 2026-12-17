@@ -1,13 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { normalizeUzPhone } from "@/domain/phone";
 import { issueOtp, OTP_TTL_SEC, verifyOtp } from "@/server/auth/otp";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { endSession, startSession } from "@/server/auth/session";
-import { DELIVERY_ERROR, deliverCode, showsCodeOnScreen } from "@/server/otp-delivery";
+import { DELIVERY_ERROR, deliverCode, deliveryWording, showsCodeOnScreen } from "@/server/otp-delivery";
 
 export type LoginState = {
   step: "phone" | "code";
@@ -17,9 +18,15 @@ export type LoginState = {
   devCode?: string; // shown only when codes go to the local console (development)
 };
 
+const tooMany = (sec: number) => `Слишком много запросов. Повторите через ${Math.ceil(sec / 60)} мин.`;
+
+/** Codes cost money (SMS), so they are limited per phone and per client IP. */
 async function sendCode(phone: string): Promise<Pick<LoginState, "error" | "devCode">> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const byIp = rateLimit(`otp-ip:${ip}`, 10, 60 * 60 * 1000);
+  if (!byIp.ok) return { error: tooMany(byIp.retryAfterSec) };
   const rl = rateLimit(`otp:${phone}`, 5, 15 * 60 * 1000);
-  if (!rl.ok) return { error: `Слишком много запросов. Повторите через ${Math.ceil(rl.retryAfterSec / 60)} мин.` };
+  if (!rl.ok) return { error: tooMany(rl.retryAfterSec) };
   const code = await issueOtp(phone);
   const sent = await deliverCode(phone, code, OTP_TTL_SEC);
   if (!sent.ok) return { error: DELIVERY_ERROR[sent.reason] };
@@ -38,7 +45,7 @@ async function requestLoginCode(_: LoginState, form: FormData): Promise<LoginSta
     step: "code",
     phone,
     devCode: sent.devCode,
-    info: "Если номер зарегистрирован, мы отправили код в Telegram.",
+    info: `Если номер зарегистрирован, мы отправили код ${deliveryWording().via}.`,
   };
 }
 
@@ -106,12 +113,12 @@ export async function registerCompany(state: RegisterState, form: FormData): Pro
   const fields = { company: d.company, name: d.name, phone: d.phone };
 
   const taken = await db.customerUser.findUnique({ where: { phone: d.phone }, select: { id: true } });
-  if (taken) return { step: "phone", fields: raw, error: "Этот номер уже зарегистрирован. Войдите по коду из Telegram." };
+  if (taken) return { step: "phone", fields: raw, error: "Этот номер уже зарегистрирован. Войдите в кабинет." };
 
   if (form.get("intent") !== "verify") {
     const sent = await sendCode(d.phone);
     if (sent.error) return { step: "phone", fields: raw, error: sent.error };
-    return { step: "code", phone: d.phone, fields, devCode: sent.devCode, info: "Мы отправили код в Telegram. Введите его, чтобы завершить регистрацию." };
+    return { step: "code", phone: d.phone, fields, devCode: sent.devCode, info: `Мы отправили код ${deliveryWording().via}. Введите его, чтобы завершить регистрацию.` };
   }
 
   const code = String(form.get("code") ?? "").replace(/\D/g, "");

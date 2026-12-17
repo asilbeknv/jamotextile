@@ -2,7 +2,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatUzPhone } from "@/domain/phone";
 
-/** Second step shared by login and registration: enter the 6-digit code sent to Telegram. */
+/** Second step shared by login and registration: enter the 6-digit one-time code. */
 export function OtpStep({
   action,
   phone,
@@ -41,7 +41,7 @@ export function OtpStep({
         </button>
       </p>
       <label className="label">
-        Код из Telegram
+        Код подтверждения
         <input
           name="code"
           inputMode="numeric"
@@ -56,7 +56,7 @@ export function OtpStep({
       </label>
       {devCode && (
         <p className="rounded-lg border border-dashed border-thread px-3 py-2 text-xs text-muted">
-          Режим разработки: Telegram не используется, код <b className="font-mono text-ink">{devCode}</b> подставлен автоматически.
+          Режим разработки: SMS не отправляются, код <b className="font-mono text-ink">{devCode}</b> подставлен автоматически.
         </p>
       )}
       <SubmitButton variant="primary" pendingLabel="Проверяем…">

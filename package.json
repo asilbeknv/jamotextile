@@ -14,7 +14,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "sms:test": "node --env-file=.env --import tsx scripts/sms-test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -42,3 +42,4 @@ Open http://localhost:3000.
 | `npm run typecheck` · `npm run lint` · `npm test` | Checks |
 | `npm run db:migrate` | Apply schema changes (creates a migration) |
 | `npm run db:seed` | Load the catalog and demo data |
+| `npm run sms:test -- +998901234567 ["text"]` | Send one test SMS through Eskiz with the `.env` settings |

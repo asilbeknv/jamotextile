@@ -27,7 +27,11 @@ export function smsText(code: string): string {
 }
 
 export async function deliverCode(phone: string, code: string, ttlSec: number): Promise<DeliveryResult> {
-  switch (channel()) {
+  const ch = channel();
+  // While testing a real provider locally, the code is also printed so it can be used even if the
+  // provider only allows its fixed test text. Never in production.
+  if (ch !== "console" && process.env.NODE_ENV !== "production") console.info(`[otp dev → ${phone}] ${code} (via ${ch})`);
+  switch (ch) {
     case "console":
       console.info(`[otp → ${phone}] ${code}`);
       return { ok: true };
